@@ -1,0 +1,132 @@
+{
+  "contentVersion": "1.0.0.0",
+
+  "parameters": {
+    "environmentName": {
+      "type": "string",
+      "defaultValue": "lab",
+      "allowedValues": ["lab", "dev", "prod"],
+      "metadata": {
+        "description": "Nombre del entorno (lab, dev o prod)"
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "eastus2",
+      "metadata": {
+        "description": "Región donde se desplegarán los recursos"
+      }
+    },
+    "uniqueSuffix": {
+      "type": "string",
+      "metadata": {
+        "description": "Sufijo único para evitar conflictos de nombres (ej. nombre-del-alumno)"
+      }
+    },
+    "logRetentionDays": {
+      "type": "int",
+      "defaultValue": 30,
+      "minValue": 30,
+      "maxValue": 90,
+      "metadata": {
+        "description": "Retención de logs en días (entre 30 y 90)"
+      }
+    }
+  },
+
+  "variables": {
+    "storageAccountName": "[toLower(concat('st', parameters('uniqueSuffix'), uniqueString(resourceGroup().id)))]",
+    "logWorkspaceName": "[concat('log-', parameters('uniqueSuffix'), '-', parameters('environmentName'))]"
+  },
+
+  "resources": [
+
+    {
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2023-01-01",
+      "name": "[variables('storageAccountName')]",
+      "location": "[parameters('location')]",
+      "tags": {
+        "Environment": "[parameters('environmentName')]",
+        "Proyecto": "NativeIaC"
+      },
+      "sku": {
+        "name": "Standard_LRS"
+      },
+      "kind": "StorageV2",
+      "properties": {
+        "supportsHttpsTrafficOnly": true,
+        "minimumTlsVersion": "TLS1_2",
+        "allowBlobPublicAccess": false,
+        "accessTier": "Hot"
+      }
+    },
+
+    {
+      "type": "Microsoft.Storage/storageAccounts/tableServices",
+      "apiVersion": "2023-01-01",
+      "name": "[concat(variables('storageAccountName'), '/default')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]"
+      ],
+      "properties": {}
+    },
+
+    {
+      "type": "Microsoft.Storage/storageAccounts/tableServices/tables",
+      "apiVersion": "2023-01-01",
+      "name": "[concat(variables('storageAccountName'), '/default/eventos')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/tableServices', variables('storageAccountName'), 'default')]"
+      ],
+      "properties": {}
+    },
+
+    {
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "apiVersion": "2023-09-01",
+      "name": "[variables('logWorkspaceName')]",
+      "location": "[parameters('location')]",
+      "tags": {
+        "Environment": "[parameters('environmentName')]",
+        "Proyecto": "NativeIaC"
+      },
+      "properties": {
+        "sku": {
+          "name": "PerGB2018"
+        },
+        "retentionInDays": "[parameters('logRetentionDays')]",
+        "publicNetworkAccessForIngestion": "Enabled",
+        "publicNetworkAccessForQuery": "Enabled"
+      }
+    }
+
+  ],
+
+  "outputs": {
+    "storageAccountName": {
+      "type": "string",
+      "value": "[variables('storageAccountName')]"
+    },
+    "storageAccountId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]"
+    },
+    "tableEndpoint": {
+      "type": "string",
+      "value": "[reference(variables('storageAccountName')).primaryEndpoints.table]"
+    },
+    "logWorkspaceName": {
+      "type": "string",
+      "value": "[variables('logWorkspaceName')]"
+    },
+    "logWorkspaceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName'))]"
+    },
+    "logWorkspaceCustomerId": {
+      "type": "string",
+      "value": "[reference(variables('logWorkspaceName')).customerId]"
+    }
+  }
+}

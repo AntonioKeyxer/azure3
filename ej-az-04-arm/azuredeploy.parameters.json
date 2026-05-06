@@ -1,0 +1,17 @@
+{
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": {
+      "value": "lab"
+    },
+    "location": {
+      "value": "eastus2"
+    },
+    "logRetentionDays": {
+      "value": 30
+    },
+    "uniqueSuffix": {
+      "value": "tu-nombre"
+    }
+  }
+}
